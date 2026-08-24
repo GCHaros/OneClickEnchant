@@ -1,49 +1,58 @@
---[[
-	One Click Enchant
-	Copyright (c) 2020-2022, All rights reserved.
-	
-	Maintained by:
-		H3adcracker#21987
-		
-	This is a continuation of the old OCES from https://www.curseforge.com/wow/addons/oces that is no longer updated.
-		
-	You may use this AddOn free of monetary charge and modify this AddOn for personal use.
-	
-	THIS ADDON IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-]]
+-- Define mapping and settings
+local disText = "Disenchant"
 
-local scrollText = "Scroll"; -- default english button text
-local enchantingTradeSkillNames = {
-    [GetSpellInfo(264455)] = true, -- Classic
-    [GetSpellInfo(264460)] = true, -- Outland
-    [GetSpellInfo(264462)] = true, -- Northrend
-    [GetSpellInfo(264464)] = true, -- Cataclysm
-    [GetSpellInfo(264467)] = true, -- Pandaria
-    [GetSpellInfo(264469)] = true, -- Draenor
-    [GetSpellInfo(264471)] = true, -- Legion
-    [GetSpellInfo(264473)] = true, -- Kul Tiran (BfA Alliance)
-    [GetSpellInfo(265805)] = true, -- Zandalari (BfA Horde)
-    [GetSpellInfo(309832)] = true, -- Shadowlands
+-- Button text per client locale, same strings the retail version ships.
+-- Locales missing from this table fall back to the English default.
+local scrollTextByLocale = {
+    deDE = "Rolle",
+    frFR = "Parchemin",
+    itIT = "Pergamene",
+    esES = "Pergamino",
+    esMX = "Pergamino",
+    ptBR = "Pergaminho",
+    ptPT = "Pergaminho",
+    ruRU = "Свиток",
+    koKR = "두루마리",
+    zhCN = "卷轴",
+    zhTW = "卷軸",
 }
-local loc = GetLocale();
-if loc == "deDE" then
-	scrollText = "Rolle";
-elseif loc == "frFR" then
-	scrollText = "Parchemin";
-elseif loc == "itIT" then
-	scrollText = "Pergamene";
-elseif (loc == "esES") or (loc == "esMX") then
-	scrollText = "Pergamino";
-elseif (loc == "ptBR") or (loc == "ptPT") then
-	scrollText = "Pergaminho";
-elseif loc == "ruRU" then
-	scrollText = "Свиток";
-elseif loc == "koKR" then
-	scrollText = "두루마리";
-elseif loc == "zhCN" then
-	scrollText = "卷轴";
-elseif loc == "zhTW" then
-	scrollText = "卷軸";
+local scrollText = scrollTextByLocale[GetLocale()] or "Scroll"
+
+-- GetSpellInfo returns a single table since the 11.0 API instead of a list of
+-- values, and the classic clients built on that codebase follow. Go through
+-- C_Spell when it exists so the profession name is resolved on every client.
+local function GetLocalizedSpellName(spellID)
+    if C_Spell then
+        if C_Spell.GetSpellName then
+            return C_Spell.GetSpellName(spellID)
+        end
+        if C_Spell.GetSpellInfo then
+            local spellInfo = C_Spell.GetSpellInfo(spellID)
+            return spellInfo and spellInfo.name
+        end
+    end
+    return (GetSpellInfo(spellID))
+end
+
+local enchantingTradeSkillNames = {}
+
+-- Compare the open trade skill against the profession name reported by the
+-- client rather than a hardcoded English one, so the button also shows up on
+-- localized clients ("Enchantement" on frFR, "Verzauberkunst" on deDE, ...).
+-- Resolved on first use because spell data is not always cached at load time.
+local function IsEnchantingTradeSkill(tradeSkillName)
+    if not tradeSkillName then
+        return false
+    end
+    if enchantingTradeSkillNames[tradeSkillName] then
+        return true
+    end
+    local enchantingName = GetLocalizedSpellName(7413) -- Enchanting
+    if enchantingName then
+        enchantingTradeSkillNames[enchantingName] = true
+        return tradeSkillName == enchantingName
+    end
+    return false
 end
 
 local mapSpellToItem = {
@@ -543,30 +552,30 @@ local mapSpellToItem = {
     [255078] = 153445, -- Ring - Versatility 2
     [255093] = 153445,
     [255101] = 153445,
-	[298009] = 168446, -- Ring - Crit 3
-	[298010] = 168446,
-	[298011] = 168446,
-	[297989] = 168447, -- Ring - Haste 3
-	[297994] = 168447,
-	[298016] = 168447,
-	[297995] = 168448, -- Ring - Mastery 3
-	[298001] = 168448,
-	[298002] = 168448,
-	[297993] = 168449, -- Ring - Versatility 3
-	[297991] = 168449,
-	[297999] = 168449,
-	[298440] = 168596, -- Weapon - Force Multiplier
-	[298439] = 168596,
-	[300788] = 168596,
-	[298433] = 168593, -- Weapon - Machinist's Brilliance
-	[300769] = 168593,
-	[300770] = 168593,
-	[298442] = 168598, -- Weapon - Naga Hide
-	[298441] = 168598,
-	[300789] = 168598,
-	[298438] = 168592, -- Weapon - Oceaning Restoration
-	[298437] = 168592,
-	[298515] = 168592,
+    [298009] = 168446, -- Ring - Crit 3
+    [298010] = 168446,
+    [298011] = 168446,
+    [297989] = 168447, -- Ring - Haste 3
+    [297994] = 168447,
+    [298016] = 168447,
+    [297995] = 168448, -- Ring - Mastery 3
+    [298001] = 168448,
+    [298002] = 168448,
+    [297993] = 168449, -- Ring - Versatility 3
+    [297991] = 168449,
+    [297999] = 168449,
+    [298440] = 168596, -- Weapon - Force Multiplier
+    [298439] = 168596,
+    [300788] = 168596,
+    [298433] = 168593, -- Weapon - Machinist's Brilliance
+    [300769] = 168593,
+    [300770] = 168593,
+    [298442] = 168598, -- Weapon - Naga Hide
+    [298441] = 168598,
+    [300789] = 168598,
+    [298438] = 168592, -- Weapon - Oceaning Restoration
+    [298437] = 168592,
+    [298515] = 168592,
     --Shadowlands
     --Boots
     [323609] = 177661, -- Speed of Soul
@@ -609,88 +618,134 @@ local mapSpellToItem = {
     [309622] = 172365,--Ascended Vigor
 }
 
-local f = CreateFrame("Button", "TradeSkillCreateScrollButton", TradeSkillFrame, "MagicButtonTemplate");
-local g = CreateFrame("Button", "TradeSkillCreateDisenchantButton", TradeSkillFrame, "MagicButtonTemplate,InsecureActionButtonTemplate");
-f:SetPoint("TOPRIGHT", TradeSkillFrame.DetailsFrame.CreateButton, "TOPLEFT");
-g:SetPoint("TOPRIGHT", "TradeSkillCreateScrollButton", "TOPLEFT", -1, 0);
-g:SetAttribute("type1", "macro");
-g:SetAttribute("macrotext1", "/cast Disenchant");
-if IsAddOnLoaded("ElvUI") and ElvUI then
-	ElvUI[1]:GetModule('Skins'):HandleButton(f);
-	ElvUI[1]:GetModule('Skins'):HandleButton(g);
-	f:ClearAllPoints();
-	g:ClearAllPoints();
-	f:SetPoint("TOPRIGHT", TradeSkillFrame.DetailsFrame.CreateButton, "TOPLEFT", -1, 0);
-	g:ClearAllPoints();
-	g:SetPoint("TOPRIGHT", "TradeSkillCreateScrollButton", "TOPLEFT", -1, 0);
+local scrollButton--, disenchantButton
+
+local function debugPrint(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99OCEAddon:|r "..msg)
 end
-f:SetScript("OnClick", function()
-    if (IsShiftKeyDown() and f.itemID) then
-        local activeEditBox = ChatEdit_GetActiveWindow();
-        if activeEditBox then
-            local _,link = GetItemInfo(f.itemID);
-            ChatEdit_InsertLink(link);
-        end;
-    else
-        C_TradeSkillUI.CraftRecipe(TradeSkillFrame.DetailsFrame.selectedRecipeID);
-        UseItemByName(38682);
-    end;
-end);
---g:SetScript("OnClick", function()
---	C_TradeSkillUI.CraftRecipe(TradeSkillFrame.DetailsFrame.selectedRecipeID);
---	UseItemByName(38682);
---end);
-f:SetScript("OnEnter", function()
-    if f.itemID then
-        GameTooltip:SetOwner(f);
-        GameTooltip:SetItemByID(f.itemID);
-    end;
-end);
-f:SetScript("OnLeave", function()
-    GameTooltip:Hide();
-end);
 
-f:SetMotionScriptsWhileDisabled(true);
-f:Hide();
-g:SetMotionScriptsWhileDisabled(true);
-g:Hide();
-
-local function OCE_RefreshButtons(self)
-	if C_TradeSkillUI.IsTradeSkillGuild() or C_TradeSkillUI.IsNPCCrafting() or C_TradeSkillUI.IsTradeSkillLinked() then
-		f:Hide();
-		g:Hide();
-	else
-        local recipeInfo = self.selectedRecipeID and C_TradeSkillUI.GetRecipeInfo(self.selectedRecipeID);
-        if recipeInfo and recipeInfo.alternateVerb then
-            local tradeSkillName = select(2, C_TradeSkillUI.GetTradeSkillLine());
-            if enchantingTradeSkillNames[tradeSkillName] then
-                f.itemID = mapSpellToItem[recipeInfo.recipeID];
-                if (not f.itemID) then
-                    print(string.format("OneClickEnchant: Missing scroll item for spellID %d. Please report this at Curseforge.", recipeInfo.recipeID));
-                end;
-                f:Show();
-				g:Show();
-                local numCreateable = recipeInfo.numAvailable;
-                local numScrollsAvailable = GetItemCount(38682);
-                TradeSkillCreateScrollButton:SetText(string.format("%s (%d)", scrollText, numScrollsAvailable));
-				TradeSkillCreateDisenchantButton:SetText(string.format("Disenchant"));
-				TradeSkillCreateDisenchantButton:Enable();
-                if numScrollsAvailable == 0 then
-                    numCreateable = 0;
-                end
-                if numCreateable > 0 then
-                    TradeSkillCreateScrollButton:Enable();
-                else
-                    TradeSkillCreateScrollButton:Disable();
-                end
-            else
-                f:Hide();
-				g:Hide();
-            end
-        else
-            f:Hide();
-			g:Hide();
-        end
+local function OCE_RefreshButtons()
+    if not TradeSkillFrame or not TradeSkillFrame:IsShown() then
+        if scrollButton then scrollButton:Hide() end
+        --if disenchantButton then disenchantButton:Hide() end
+        --debugPrint("TradeSkillFrame not shown, hiding buttons.")
+        return
     end
+
+    local tradeSkillName = GetTradeSkillLine()
+    if not IsEnchantingTradeSkill(tradeSkillName) then
+        scrollButton:Hide()
+        --disenchantButton:Hide()
+        --debugPrint("Not enchanting profession, hiding buttons.")
+        return
+    end
+
+    local selectedIndex = GetTradeSkillSelectionIndex()
+    if not selectedIndex then
+        scrollButton:Hide()
+        --disenchantButton:Hide()
+        --debugPrint("No recipe selected, hiding buttons.")
+        return
+    end
+
+    local name, skillType, numAvailable = GetTradeSkillInfo(selectedIndex)
+	local tradeSkillName = GetTradeSkillLine()
+
+	if not name or skillType == "header" or not IsEnchantingTradeSkill(tradeSkillName) then
+		scrollButton:Hide()
+		--disenchantButton:Hide()
+		--debugPrint("Selected recipe not enchant, hiding buttons.")
+		return
+	end
+
+    local vellumCount = GetItemCount(38682) -- Enchanting Vellum
+
+    scrollButton:SetText(("%s (%d)"):format(scrollText, vellumCount))
+    scrollButton:SetEnabled(vellumCount > 0 and numAvailable > 0)
+    scrollButton:Show()
+
+    --disenchantButton:SetText(disText)
+    --disenchantButton:SetEnabled(true)
+    --disenchantButton:Show()
+
+    --debugPrint("Buttons shown and enabled.")
+
 end
-hooksecurefunc(TradeSkillFrame.DetailsFrame, "RefreshButtons", OCE_RefreshButtons);
+
+local function CreateButtons()
+    if scrollButton then return end -- Already created
+
+    scrollButton = CreateFrame("Button", "TradeSkillCreateScrollButton", TradeSkillFrame, "UIPanelButtonTemplate")
+    scrollButton:SetSize(120, 22)
+    scrollButton:SetText(scrollText)
+    scrollButton:SetPoint("TOP", TradeSkillCreateButton, "BOTTOM", 0, -5)
+    scrollButton:SetScript("OnClick", function()
+        local selectedIndex = GetTradeSkillSelectionIndex()
+        if selectedIndex then
+            DoTradeSkill(selectedIndex)
+            UseItemByName(38682)
+        end
+    end)
+    scrollButton:Hide()
+
+
+	
+	--Disenchant button disabled for now
+    --disenchantButton = CreateFrame("Button", "TradeSkillCreate--disenchantButton", TradeSkillFrame, "UIPanelButtonTemplate")
+    --disenchantButton:SetSize(120, 22)
+    --disenchantButton:SetText(disText)
+    --disenchantButton:SetPoint("TOPRIGHT", scrollButton, "BOTTOMRIGHT", 0, -5)
+    --disenchantButton:SetScript("OnClick", function()
+     --   CastSpellByName(GetSpellInfo(13262))  -- "Disenchant"
+    --end)
+    --disenchantButton:Hide()
+
+    --debugPrint("Buttons created.")
+end
+
+
+local function Initialize()
+    if not TradeSkillFrame then
+        --debugPrint("TradeSkillFrame not loaded yet, retrying later...")
+        return
+    end
+
+    CreateButtons()
+
+    local hookFrame = CreateFrame("Frame")
+    hookFrame:RegisterEvent("TRADE_SKILL_SHOW")
+    hookFrame:RegisterEvent("TRADE_SKILL_CLOSE")
+    hookFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+    hookFrame:SetScript("OnEvent", function(_, event)
+        if event == "TRADE_SKILL_CLOSE" then
+            scrollButton:Hide()
+            --disenchantButton:Hide()
+        else
+            OCE_RefreshButtons()
+        end
+    end)
+
+    TradeSkillFrame:HookScript("OnShow", OCE_RefreshButtons)
+
+    hooksecurefunc("TradeSkillFrame_SetSelection", function()
+        if TradeSkillFrame:IsShown() then
+            OCE_RefreshButtons()
+        end
+    end)
+
+    --debugPrint("Initialization complete.")
+    OCE_RefreshButtons()
+end
+
+local initFrame = CreateFrame("Frame")
+initFrame:RegisterEvent("ADDON_LOADED")
+initFrame:RegisterEvent("PLAYER_LOGIN")
+initFrame:SetScript("OnEvent", function(self, event, arg1)
+    if event == "ADDON_LOADED" and arg1 == "Blizzard_TradeSkillUI" then
+        --debugPrint("Blizzard_TradeSkillUI loaded, initializing.")
+        Initialize()
+    elseif event == "PLAYER_LOGIN" then
+        --debugPrint("PLAYER_LOGIN event, initializing.")
+        Initialize()
+    end
+end)

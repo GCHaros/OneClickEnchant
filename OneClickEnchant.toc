@@ -1,10 +1,10 @@
-## Interface: 90205
+## Interface: 50500
 ## Title: One Click Enchant
 ## Notes: Create enchantment scrolls with just one single click.
-## Author: Tarley on Twisting Nether-EU <H3adcracker#21987>
+## Author: H3adcracker#21987
 
-## Version: 9.2.5-release(r3)
-## LoadOnDemand: 1
+## Version: 5.5.0-release(r1)
+## LoadOnDemand: 0
 ## LoadWith: Blizzard_TradeSkillUI
 
 OneClickEnchant.lua
