@@ -1,10 +1,59 @@
 -- Define mapping and settings
-local scrollText = "Create Scroll"
 local disText = "Disenchant"
 
-local enchantingTradeSkillNames = {
-    [GetSpellInfo(7413)] = true, -- Enchanting in Classic & Cataclysm Classic
+-- Button text per client locale, same strings the retail version ships.
+-- Locales missing from this table fall back to the English default.
+local scrollTextByLocale = {
+    deDE = "Rolle",
+    frFR = "Parchemin",
+    itIT = "Pergamene",
+    esES = "Pergamino",
+    esMX = "Pergamino",
+    ptBR = "Pergaminho",
+    ptPT = "Pergaminho",
+    ruRU = "Свиток",
+    koKR = "두루마리",
+    zhCN = "卷轴",
+    zhTW = "卷軸",
 }
+local scrollText = scrollTextByLocale[GetLocale()] or "Scroll"
+
+-- GetSpellInfo returns a single table since the 11.0 API instead of a list of
+-- values, and the classic clients built on that codebase follow. Go through
+-- C_Spell when it exists so the profession name is resolved on every client.
+local function GetLocalizedSpellName(spellID)
+    if C_Spell then
+        if C_Spell.GetSpellName then
+            return C_Spell.GetSpellName(spellID)
+        end
+        if C_Spell.GetSpellInfo then
+            local spellInfo = C_Spell.GetSpellInfo(spellID)
+            return spellInfo and spellInfo.name
+        end
+    end
+    return (GetSpellInfo(spellID))
+end
+
+local enchantingTradeSkillNames = {}
+
+-- Compare the open trade skill against the profession name reported by the
+-- client rather than a hardcoded English one, so the button also shows up on
+-- localized clients ("Enchantement" on frFR, "Verzauberkunst" on deDE, ...).
+-- Resolved on first use because spell data is not always cached at load time.
+local function IsEnchantingTradeSkill(tradeSkillName)
+    if not tradeSkillName then
+        return false
+    end
+    if enchantingTradeSkillNames[tradeSkillName] then
+        return true
+    end
+    local enchantingName = GetLocalizedSpellName(7413) -- Enchanting
+    if enchantingName then
+        enchantingTradeSkillNames[enchantingName] = true
+        return tradeSkillName == enchantingName
+    end
+    return false
+end
 
 local mapSpellToItem = {
     [7745] = 38772, -- Enchant 2H Weapon - Minor Impact
@@ -584,7 +633,7 @@ local function OCE_RefreshButtons()
     end
 
     local tradeSkillName = GetTradeSkillLine()
-    if not enchantingTradeSkillNames[tradeSkillName] then
+    if not IsEnchantingTradeSkill(tradeSkillName) then
         scrollButton:Hide()
         --disenchantButton:Hide()
         --debugPrint("Not enchanting profession, hiding buttons.")
@@ -602,7 +651,7 @@ local function OCE_RefreshButtons()
     local name, skillType, numAvailable = GetTradeSkillInfo(selectedIndex)
 	local tradeSkillName = GetTradeSkillLine()
 
-	if not name or skillType == "header" or tradeSkillName ~= "Enchanting" then
+	if not name or skillType == "header" or not IsEnchantingTradeSkill(tradeSkillName) then
 		scrollButton:Hide()
 		--disenchantButton:Hide()
 		--debugPrint("Selected recipe not enchant, hiding buttons.")
